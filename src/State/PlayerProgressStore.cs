@@ -315,14 +315,33 @@ namespace ValheimServerGuide.State
                 var target = PathFor(record.FileKey);
                 var temp = target + ".tmp";
                 File.WriteAllText(temp, yaml);
-                if (File.Exists(target)) File.Delete(target);
-                File.Move(temp, target);
+                Swap(temp, target);
 
                 record.Dirty = false;
             }
             catch (Exception ex)
             {
                 Plugin.Log.LogError($"[progress] failed to save '{record.FileKey}': {ex.Message}");
+            }
+        }
+
+        /// Puts the finished temp file in place without ever leaving the target missing.
+        private static void Swap(string temp, string target)
+        {
+            if (!File.Exists(target))
+            {
+                File.Move(temp, target);
+                return;
+            }
+            try
+            {
+                File.Replace(temp, target, null);
+            }
+            catch (Exception ex) when (ex is IOException || ex is PlatformNotSupportedException)
+            {
+                // Some file systems refuse Replace. Overwriting in place also keeps the target.
+                File.Copy(temp, target, true);
+                File.Delete(temp);
             }
         }
 

@@ -53,6 +53,7 @@ namespace ValheimServerGuide.Net
         // Server-side: peer uid -> progress file key, so a disconnect can flush and unload that
         // character's file without waiting for the periodic save.
         private static readonly Dictionary<long, string> _peerFileKeys = new Dictionary<long, string>();
+        private static readonly Dictionary<long, long> _peerCharacterIds = new Dictionary<long, long>();
 
         public static void Register()
         {
@@ -95,10 +96,84 @@ namespace ValheimServerGuide.Net
             Plugin.Log.LogInfo("RPCs registered with ZRoutedRpc.");
         }
 
+        // ---- Sender checks ----
+
+        /// True when a client-side message really came from the server. Every one of these
+        /// messages is only ever sent by the server (or by a listen-server host to itself).
+        /// RpcSenderGuard, on the server, is what makes the sender id trustworthy.
+        private static bool FromServer(long sender, string rpcName)
+        {
+            if (ZNet.instance == null || ZRoutedRpc.instance == null) return false;
+            var server = ZRoutedRpc.instance.GetServerPeerID(); // own id on a server or host
+            if (sender == server) return true;
+            Plugin.Log.LogWarning($"[sync] ignored '{rpcName}' that did not come from the server.");
+            return false;
+        }
+
+        /// Server: does the character a client names belong to that client? The character
+        /// ZDO often has not arrived yet at join, so an unknown answer is allowed (and
+        /// logged) - refusing there would lose a real player's progress. The first id
+        /// accepted from a connection stays fixed for that connection.
+        private static bool BindCharacter(long sender, long characterId, ref string playerName)
+        {
+            // A listen-server host talking to itself has no peer entry.
+            if (sender == ZRoutedRpc.instance.GetServerPeerID()) return true;
+
+            var peer = ZNet.instance.GetPeer(sender);
+            if (peer == null || characterId == 0L)
+            {
+                Plugin.Log.LogWarning("[progress] ignored a progress message with no connected peer or character id.");
+                return false;
+            }
+            if (!string.IsNullOrEmpty(peer.m_playerName)) playerName = peer.m_playerName;
+
+            var zdo = peer.m_characterID.IsNone() ? null : ZDOMan.instance?.GetZDO(peer.m_characterID);
+            var zdoId = zdo?.GetLong(ZDOVars.s_playerID, 0L) ?? 0L;
+            var pinned = _peerCharacterIds.TryGetValue(sender, out var known);
+
+            string refusal = null;
+            if (zdoId != 0L)
+            {
+                if (zdoId != characterId) refusal = "it is not the character this player is playing";
+            }
+            else if (pinned)
+            {
+                if (known != characterId) refusal = "it changed during one connection";
+            }
+            else if (HeldByAnotherPlayer(peer, characterId))
+            {
+                refusal = "another connected player is using it";
+            }
+            else
+            {
+                Plugin.Log.LogInfo($"[progress] character of '{playerName}' not visible yet; accepting its id unverified.");
+            }
+
+            if (refusal != null)
+            {
+                Plugin.Log.LogWarning($"[progress] refused character id from '{playerName}': {refusal}.");
+                return false;
+            }
+            _peerCharacterIds[sender] = characterId;
+            return true;
+        }
+
+        private static bool HeldByAnotherPlayer(ZNetPeer peer, long characterId)
+        {
+            var host = peer.m_socket?.GetHostName();
+            foreach (var other in ZNet.instance.GetPeers())
+            {
+                if (other == peer || other.m_socket?.GetHostName() == host) continue; // own reconnect
+                if (_peerCharacterIds.TryGetValue(other.m_uid, out var id) && id == characterId) return true;
+            }
+            return false;
+        }
+
         private static void OnReceive(long sender, ZPackage pkg)
         {
             // Clients receive from the server; the server itself ignores incoming syncs.
             if (ZNet.instance != null && ZNet.instance.IsServer()) return;
+            if (!FromServer(sender, RpcName)) return;
 
             try
             {
@@ -327,6 +402,7 @@ namespace ValheimServerGuide.Net
         {
             // Dedicated server has no local player; nothing visual to show.
             if (Player.m_localPlayer == null) return;
+            if (!FromServer(sender, RpcPlayGlobal)) return;
             GuidanceDispatcher.PlayGlobalReceived(entryId, playerName);
         }
 
@@ -461,6 +537,7 @@ namespace ValheimServerGuide.Net
         private static void OnTimedGuidance(long sender, string entryId)
         {
             if (Player.m_localPlayer == null) return; // dedicated server has no local player
+            if (!FromServer(sender, RpcTimedGuidance)) return;
             var entry = Plugin.CurrentConfig?.Guidances?.Find(g => g.Id == entryId);
             if (entry?.Trigger == null) return;
             var subject = entry.Trigger.Id ?? entryId;
@@ -497,6 +574,7 @@ namespace ValheimServerGuide.Net
             var characterId = pkg.ReadLong();
             var playerName = pkg.ReadString();
             var legacy = ReadMap(pkg);
+            if (!BindCharacter(sender, characterId, ref playerName)) return;
 
             var fileKey = PlayerProgressStore.FileKeyFor(playerName, characterId);
             _peerFileKeys[sender] = fileKey;
@@ -518,6 +596,7 @@ namespace ValheimServerGuide.Net
         private static void OnProgressPush(long sender, ZPackage pkg)
         {
             if (Player.m_localPlayer == null) return;
+            if (!FromServer(sender, RpcProgressPush)) return;
             var characterId = pkg.ReadLong();
             var migrated = pkg.ReadBool();
             var data = ReadMap(pkg);
@@ -559,6 +638,7 @@ namespace ValheimServerGuide.Net
                 var value = pkg.ReadString();
                 deltas.Add(new ProgressDelta { Key = key, Removed = removed, Value = value });
             }
+            if (!BindCharacter(sender, characterId, ref playerName)) return;
 
             var fileKey = PlayerProgressStore.FileKeyFor(playerName, characterId);
             _peerFileKeys[sender] = fileKey;
@@ -719,6 +799,7 @@ namespace ValheimServerGuide.Net
         {
             var player = Player.m_localPlayer;
             if (player == null) return;
+            if (!FromServer(sender, RpcAdminPlayerListFwd)) return;
             var payload = CollectPlayerStatePayload(player);
             if (ZRoutedRpc.instance == null) return;
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), RpcAdminPlayerListResp, adminMarker, payload);
@@ -742,6 +823,7 @@ namespace ValheimServerGuide.Net
         private static void OnAdminPlayerListOut(long sender, string payload)
         {
             if (Player.m_localPlayer == null) return;
+            if (!FromServer(sender, RpcAdminPlayerListOut)) return;
             foreach (var line in payload.Split('\n'))
                 Console.instance?.AddString(line);
         }
@@ -773,6 +855,7 @@ namespace ValheimServerGuide.Net
         {
             var player = Player.m_localPlayer;
             if (player == null) return;
+            if (!FromServer(sender, RpcAdminPlayerResetFwd)) return;
 
             string resultMsg;
             if (string.Equals(resetArg, "all", System.StringComparison.OrdinalIgnoreCase))
@@ -851,6 +934,7 @@ namespace ValheimServerGuide.Net
         private static void OnAdminPlayerResetOut(long sender, string resultMsg)
         {
             if (Player.m_localPlayer == null) return;
+            if (!FromServer(sender, RpcAdminPlayerResetOut)) return;
             Console.instance?.AddString(resultMsg);
         }
 
@@ -971,6 +1055,7 @@ namespace ValheimServerGuide.Net
                 // a fresh instance that we must re-bind to.
                 _rpcsBound = false;
                 _peerFileKeys.Clear();
+                _peerCharacterIds.Clear();
 
                 // On dedicated server (batch mode) the loader was started at plugin Awake
                 // and is independent of any ZNet lifecycle — leave it alone.
@@ -1013,6 +1098,7 @@ namespace ValheimServerGuide.Net
             private static void Prefix(ZNet __instance, ZNetPeer peer)
             {
                 if (peer == null || !__instance.IsServer()) return;
+                _peerCharacterIds.Remove(peer.m_uid);
                 if (!_peerFileKeys.TryGetValue(peer.m_uid, out var fileKey)) return;
                 _peerFileKeys.Remove(peer.m_uid);
                 PlayerProgressStore.Unload(fileKey);

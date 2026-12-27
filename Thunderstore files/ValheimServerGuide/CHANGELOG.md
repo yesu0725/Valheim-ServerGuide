@@ -1,4 +1,15 @@
 # Changelog
+## 0.18.1
+
+_In-game test pending._ A safety update. No YAML or config changes.
+
+- The server now checks that messages really come from the player who sends them.
+- Players' games only take guide config, admin commands and saved progress from the server.
+- The server checks that a progress update matches the sender's own character.
+- A crash while saving can no longer leave a player's progress file missing.
+
+**Update the server and every player.**
+
 ## 0.18.0
 
 Player comfort settings, all reachable in game, and the vanilla Raven tab finally keeps up with
