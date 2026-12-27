@@ -1,4 +1,16 @@
 # Changelog
+## 0.19.0
+
+_In-game test pending._ Backup and restore for players' quest progress. No YAML changes.
+
+- The server now backs up every character's progress file once a day and keeps the last 7. A character with no changes gets no new backup.
+- `vsg_backup` backs up everyone now. `vsg_backups <player>` lists a player's backups. `vsg_restore <player> <backup>` puts one back, online or offline. Admins only.
+- A copy of the current file is taken before every restore, so a restore can be undone.
+- A restore brings back quest progress only. Items and other rewards already given stay with the player, and quests that return to unfinished can pay out again.
+- New settings under `PlayerProgress`: `BackupEnabled`, `BackupIntervalHours`, `BackupsToKeep`.
+
+**Update the server and every player.** A player on an older version has to reconnect after being restored.
+
 ## 0.18.1
 
 _In-game test pending._ A safety update. No YAML or config changes.

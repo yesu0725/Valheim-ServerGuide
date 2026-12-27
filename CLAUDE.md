@@ -8,7 +8,7 @@ Uses **vanilla assets only**. Built on BepInEx 5 + HarmonyX + Jötunn.
 | Field | Value |
 |---|---|
 | GUID | `com.valheimserverguide` |
-| Version | `0.18.1` |
+| Version | `0.19.0` |
 | Game target | Valheim **1.0** (Unity 6000.0.75f1) — see invariant 21; older builds are not supported |
 | Model | `claude-sonnet-4-6` |
 | Framework | net48 |
@@ -28,6 +28,9 @@ src/
 ├── State/                           Progress buckets (one class per VSG.* prefix) — see CRIT-26 for where they persist
 │   ├── PlayerProgress.cs            THE accessor every bucket goes through; Local/Remote/Legacy modes (CRIT-26)
 │   ├── PlayerProgressStore.cs       Server-side per-character YAML files + one-time migration (CRIT-26)
+│   ├── ProgressFile.cs              On-disk shape + parser of one progress file; no game references
+│   ├── ProgressBackup.cs            Backup files: write, rotate, list, validate; no game references (CRIT-27)
+│   ├── ProgressAdmin.cs             Backup schedule and backup/list/restore commands (CRIT-27)
 │   ├── SeenTracker.cs               Fire state + cooldown + max_fires (VSG.fired / VSG.fc.*)
 │   ├── SubmitState.cs               npc_item_submit in-progress counters (VSG.is.*)
 │   ├── ChainState.cs                Chain step/counter/complete/version (VSG.cp./cd./cc./cv.)
@@ -66,7 +69,7 @@ src/
 ├── Net/
 │   └── GuidanceSync.cs              ZRoutedRpc RPCs; config sync, progress request/push/delta, global events, admin, reward-discord, kill-share, quest-start log
 ├── Commands/
-│   └── AdminCommands.cs             vsg_reset / vsg_list / vsg_list_player / vsg_reset_player / vsg_debug / vsg_refresh (public)
+│   └── AdminCommands.cs             vsg_reset / vsg_list / vsg_list_player / vsg_reset_player / vsg_debug / vsg_refresh (public) / vsg_backup / vsg_backups / vsg_restore
 └── Discord/
     └── DiscordAnnouncer.cs          Server-side webhook POST via UnityWebRequest; announce/complete/reward posts + separate quest-start debug log (own webhook)
 ```
@@ -109,6 +112,7 @@ Each feature area has its own detailed spec in `.claude/criteria/`.
 | [CRIT-24](/.claude/criteria/CRIT-24-phase6-system-polish.md) | Phase 6 — System polish (bubble, vsg_debug, hover_text, kill-share) |
 | [CRIT-25](/.claude/criteria/CRIT-25-text-highlighting.md) | Text highlighting + no-truncation layout rules |
 | [CRIT-26](/.claude/criteria/CRIT-26-server-side-progress.md) | Server-side player progress files + one-time migration |
+| [CRIT-27](/.claude/criteria/CRIT-27-progress-backup.md) | Progress backup and restore |
 | [phase-04f](/.claude/criteria/hearthbound/phase-04f-tracker-view-cycle.md) | F10 three-state view cycle (Collapsed / Titles / Full) — supersedes the 04b toggle |
 
 The full multi-phase plan lives in [`.claude/FEATURE_ROADMAP.md`](/.claude/FEATURE_ROADMAP.md) (Phases 1–6 all `done`).

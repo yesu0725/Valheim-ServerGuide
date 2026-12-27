@@ -22,7 +22,7 @@ namespace ValheimServerGuide
         /// The version players see: BepInEx registers the plugin under it, the startup log line
         /// reports it, and mod managers display it. Must match <Version> in the .csproj — the
         /// VerifyPluginVersion build target fails the build if it does not.
-        public const string PluginVersion = "0.18.1";
+        public const string PluginVersion = "0.19.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -56,6 +56,11 @@ namespace ValheimServerGuide
 
         // Player progress storage (server-side quest progress files)
         public static ConfigEntry<string> ProgressPath { get; private set; }
+
+        // Progress backups (server-side, CRIT-27)
+        public static ConfigEntry<bool> BackupEnabled { get; private set; }
+        public static ConfigEntry<int> BackupIntervalHours { get; private set; }
+        public static ConfigEntry<int> BackupsToKeep { get; private set; }
 
         // Discord — server-side only. URL is a secret; do not surface to clients.
         public static ConfigEntry<string> DiscordWebhookUrl { get; private set; }
@@ -188,6 +193,21 @@ namespace ValheimServerGuide
                 "Set an absolute path outside the config tree if your mod manager rewrites config/ " +
                 "on update — these files ARE your players' quest progress, so back them up. " +
                 "Only the authoritative process uses this (dedicated server, host, or single-player).");
+
+            BackupEnabled = Config.Bind(
+                "PlayerProgress", "BackupEnabled", true,
+                "Automatically back up quest-progress files into a 'Backups' subfolder of the progress " +
+                "folder. vsg_backup and the safety copy taken before a restore work even when this is off. " +
+                "Server, host or single-player only.");
+            BackupIntervalHours = Config.Bind(
+                "PlayerProgress", "BackupIntervalHours", 24,
+                new ConfigDescription("Hours between automatic backups. A character whose progress has " +
+                    "not changed gets no new backup.", new AcceptableValueRange<int>(1, 168)));
+            BackupsToKeep = Config.Bind(
+                "PlayerProgress", "BackupsToKeep", 7,
+                new ConfigDescription("Backups kept per character; older ones are deleted. The copies " +
+                    "taken before a restore are counted separately, with the same limit.",
+                    new AcceptableValueRange<int>(1, 90)));
 
             DiscordWebhookUrl = Config.Bind(
                 "Discord", "WebhookUrl", "",
@@ -340,6 +360,7 @@ namespace ValheimServerGuide
             // progress handshake timeout; then write any dirty progress files (host / server).
             State.PlayerProgress.Tick();
             State.PlayerProgressStore.Tick();
+            State.ProgressAdmin.Tick();
             GuidanceDisplay.Tick();
             // Emit everything queued for the vanilla centre message this frame as one multi-line
             // toast, so several quests advancing on the same action are all visible.

@@ -27,6 +27,16 @@ The mod works in **single-player and host & play** as well — the host acts as 
 
 Your server also keeps each character's quest progress in `BepInEx/config/ValheimServerGuide/PlayerProgress/`, one file per character. **Include that folder in your backups** — it is your players' quest progress, not config you can regenerate.
 
+The server also backs these files up by itself, once a day, into `PlayerProgress/Backups/`. Admins can use:
+
+| Command | Effect |
+|---|---|
+| `vsg_backup` | Back up everyone now |
+| `vsg_backups <player>` | List a player's backups |
+| `vsg_restore <player> <backup>` | Put a backup back, whether the player is online or not |
+
+A restore brings back quest progress, not items or rewards. These backups sit beside the originals, so keep your own off-server backups too.
+
 ---
 
 ## What you can create
@@ -136,5 +146,5 @@ This mod is **free to use as is**. Voluntary support is appreciated.
 
 ---
 
-**Version:** 0.18.1
+**Version:** 0.19.0
 **Source / issues / wiki:** https://github.com/yesu0725/Valheim-ServerGuide

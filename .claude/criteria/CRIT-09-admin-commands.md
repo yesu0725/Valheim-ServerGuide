@@ -174,6 +174,12 @@ vsg_refresh: requested a fresh config from the server — reopen the Codex in a 
 
 ---
 
+### `vsg_backup` / `vsg_backups` / `vsg_restore`
+
+Progress backup and restore, admin only. See [CRIT-27](/.claude/criteria/CRIT-27-progress-backup.md).
+
+---
+
 ## Admin Verification
 
 All commands except `vsg_refresh` are registered with `onlyAdmin: true` in the 12-argument

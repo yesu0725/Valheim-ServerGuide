@@ -93,6 +93,48 @@ namespace ValheimServerGuide.Commands
                 remoteCommand: false,
                 onlyAdmin: true);
 
+            new Terminal.ConsoleCommand(
+                "vsg_backup",
+                "Back up every player's quest progress now (server).",
+                BackupNow,
+                isCheat: false,
+                isNetwork: false,
+                onlyServer: false,
+                isSecret: false,
+                allowInDevBuild: false,
+                optionsFetcher: null,
+                alwaysRefreshTabOptions: false,
+                remoteCommand: false,
+                onlyAdmin: true);
+
+            new Terminal.ConsoleCommand(
+                "vsg_backups",
+                "<playerName|characterId>  List the progress backups for a player.",
+                ListBackups,
+                isCheat: false,
+                isNetwork: false,
+                onlyServer: false,
+                isSecret: false,
+                allowInDevBuild: false,
+                optionsFetcher: OnlinePlayerNamesTab,
+                alwaysRefreshTabOptions: true,
+                remoteCommand: false,
+                onlyAdmin: true);
+
+            new Terminal.ConsoleCommand(
+                "vsg_restore",
+                "<playerName|characterId> <backup>  Restore a player's progress from a listed backup.",
+                RestoreBackup,
+                isCheat: false,
+                isNetwork: false,
+                onlyServer: false,
+                isSecret: false,
+                allowInDevBuild: false,
+                optionsFetcher: OnlinePlayerNamesTab,
+                alwaysRefreshTabOptions: true,
+                remoteCommand: false,
+                onlyAdmin: true);
+
             // Public (not onlyAdmin): purely client-side UI recovery plus a request for the
             // server to re-push its config. It changes no guidance state, so any player who
             // hits a blank/garbled Codex can fix it themselves without calling an admin.
@@ -110,7 +152,7 @@ namespace ValheimServerGuide.Commands
                 remoteCommand: false,
                 onlyAdmin: false);
 
-            Plugin.Log.LogInfo("Registered console commands: vsg_reset, vsg_list, vsg_list_player, vsg_reset_player, vsg_debug, vsg_refresh");
+            Plugin.Log.LogInfo("Registered console commands: vsg_reset, vsg_list, vsg_list_player, vsg_reset_player, vsg_debug, vsg_refresh, vsg_backup, vsg_backups, vsg_restore");
         }
 
         private static void Reset(Terminal.ConsoleEventArgs args)
@@ -411,6 +453,36 @@ namespace ValheimServerGuide.Commands
             // Admin client: route through server.
             args.Context.AddString($"vsg_reset_player: sent reset '{resetArg}' to '{targetName}' — result incoming...");
             Net.GuidanceSync.SendAdminPlayerResetReq(targetName, resetArg);
+        }
+
+        private static void BackupNow(Terminal.ConsoleEventArgs args)
+            => RunBackupCommand(args, "backup", "", "");
+
+        private static void ListBackups(Terminal.ConsoleEventArgs args)
+        {
+            if (args.Length < 2) { args.Context.AddString("usage: vsg_backups <playerName|characterId>"); return; }
+            // Character names may contain spaces.
+            RunBackupCommand(args, "list", string.Join(" ", args.Args.Skip(1)), "");
+        }
+
+        private static void RestoreBackup(Terminal.ConsoleEventArgs args)
+        {
+            if (args.Length < 3) { args.Context.AddString("usage: vsg_restore <playerName|characterId> <backup>  (see vsg_backups)"); return; }
+            var who = string.Join(" ", args.Args.Skip(1).Take(args.Length - 2));
+            RunBackupCommand(args, "restore", who, args[args.Length - 1]);
+        }
+
+        private static void RunBackupCommand(Terminal.ConsoleEventArgs args, string verb, string who, string backup)
+        {
+            if (ZNet.instance == null) { args.Context.AddString($"vsg_{verb}: not connected to a world."); return; }
+            var context = args.Context;
+            if (ZNet.instance.IsServer())
+                ProgressAdmin.Execute(verb, who, backup, message =>
+                {
+                    foreach (var line in message.Split('\n')) context.AddString(line.TrimEnd('\r'));
+                });
+            else
+                Net.GuidanceSync.SendAdminBackupReq(verb, who, backup);
         }
 
         /// Tab-complete: "all" plus any id the player has already fired.

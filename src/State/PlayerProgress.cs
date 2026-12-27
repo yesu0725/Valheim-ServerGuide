@@ -297,6 +297,38 @@ namespace ValheimServerGuide.State
             OnBecameReady();
         }
 
+        /// An admin restored this character's progress from a backup (CRIT-27). Unlike a push,
+        /// nothing local is carried over: unsent changes belong to the state being thrown away.
+        /// `data` is null on a host, whose dictionary the store has already changed in place.
+        public static void ApplyRestore(long characterId, Dictionary<string, string> data)
+        {
+            if (characterId != _characterId) return;
+            _pending.Clear();
+            if (_mode == StoreMode.Unbound)
+            {
+                _data.Clear(); // the handshake push that follows carries the restored file
+                return;
+            }
+            if (data != null)
+            {
+                _data = data;
+                _mode = StoreMode.Remote;
+            }
+
+            Plugin.Log.LogInfo($"[progress] progress restored by an admin ({_data.Count} key(s)).");
+            try
+            {
+                // Raven entries the restored state has not seen must be able to show again.
+                Display.GuidanceDisplay.ClearAllVsgTutorialSeen();
+                Display.GuidanceDisplay.ClearRavenState();
+                OnBecameReady();
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"[progress] refresh after restore failed: {ex.Message}");
+            }
+        }
+
         /// Spawn-time work that had to be skipped while the store was unbound. Player.OnSpawned
         /// has already come and gone by the time a client's progress arrives, so anything that
         /// only runs on spawn has to be given a second chance here or it never runs at all.

@@ -7,19 +7,6 @@ using YamlDotNet.Serialization.NamingConventions;
 
 namespace ValheimServerGuide.State
 {
-    /// On-disk shape of one character's progress file.
-    /// Everything above `progress:` is human-readable bookkeeping — only `progress:` is read back
-    /// into the game, so an admin can safely hand-edit a quest key without breaking anything.
-    public class PlayerProgressFile
-    {
-        public string PlayerName { get; set; }
-        public long CharacterId { get; set; }
-        public bool MigratedFromCharacterFile { get; set; }
-        public string MigratedAt { get; set; }
-        public string LastSaved { get; set; }
-        public Dictionary<string, string> Progress { get; set; } = new Dictionary<string, string>();
-    }
-
     /// Server-side per-character progress files: one folder, one file per character.
     ///
     ///   <config>/ValheimServerGuide/PlayerProgress/<PlayerName>_<characterId>.yml
@@ -77,16 +64,7 @@ namespace ValheimServerGuide.State
         // ── Keys and paths ───────────────────────────────────────────────────────────────────
 
         public static string FileKeyFor(string playerName, long characterId)
-            => Sanitize(playerName) + "_" + characterId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        private static string Sanitize(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name)) return "player";
-            var invalid = Path.GetInvalidFileNameChars();
-            var chars = name.Trim().Select(c => invalid.Contains(c) || c == '_' ? '-' : c).ToArray();
-            var cleaned = new string(chars).Trim('.', ' ');
-            return string.IsNullOrEmpty(cleaned) ? "player" : cleaned;
-        }
+            => PlayerProgressFile.Sanitize(playerName) + "_" + characterId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         private static string PathFor(string fileKey)
             => Path.Combine(Directory, fileKey + FileExtension);
@@ -169,11 +147,7 @@ namespace ValheimServerGuide.State
             try
             {
                 var yaml = File.ReadAllText(path);
-                var deserializer = new DeserializerBuilder()
-                    .WithNamingConvention(UnderscoredNamingConvention.Instance)
-                    .IgnoreUnmatchedProperties()
-                    .Build();
-                parsed = deserializer.Deserialize<PlayerProgressFile>(yaml);
+                parsed = PlayerProgressFile.Parse(yaml);
             }
             catch (Exception ex)
             {
@@ -288,7 +262,52 @@ namespace ValheimServerGuide.State
             _records.Remove(fileKey);
         }
 
-        private static void SaveRecord(Record record)
+        // ── Restore (CRIT-27) ─────────────────────────────────────────────────────────────────
+
+        /// Writes this character's unsaved changes now. True when nothing is left unsaved.
+        public static bool Flush(long characterId)
+        {
+            foreach (var r in _records.Values.Where(r => r.CharacterId == characterId && r.Dirty).ToList())
+                if (!SaveRecord(r)) return false;
+            return true;
+        }
+
+        /// Replaces this character's progress with a validated backup, on disk and in memory.
+        /// The live dictionary is changed in place because a host's PlayerProgress holds it.
+        public static bool Replace(long characterId, PlayerProgressFile source, out string fileKey)
+        {
+            var loaded = _records.Values.FirstOrDefault(r => r.CharacterId == characterId);
+            var record = loaded;
+            if (record == null)
+            {
+                var live = ProgressBackup.FindLivePath(Directory, characterId);
+                fileKey = live != null
+                    ? Path.GetFileNameWithoutExtension(live)
+                    : FileKeyFor(source.PlayerName, characterId);
+                record = new Record
+                {
+                    FileKey = fileKey,
+                    PlayerName = source.PlayerName,
+                    CharacterId = characterId,
+                    Data = new Dictionary<string, string>(StringComparer.Ordinal),
+                };
+            }
+            fileKey = record.FileKey;
+
+            var previous = new Dictionary<string, string>(record.Data, StringComparer.Ordinal);
+            record.Data.Clear();
+            foreach (var kv in source.Progress) record.Data[kv.Key] = kv.Value ?? "";
+            record.MigratedFromCharacterFile = source.MigratedFromCharacterFile;
+            record.MigratedAt = source.MigratedAt;
+
+            if (SaveRecord(record)) return true;
+
+            record.Data.Clear();
+            foreach (var kv in previous) record.Data[kv.Key] = kv.Value;
+            return false;
+        }
+
+        private static bool SaveRecord(Record record)
         {
             try
             {
@@ -318,10 +337,12 @@ namespace ValheimServerGuide.State
                 Swap(temp, target);
 
                 record.Dirty = false;
+                return true;
             }
             catch (Exception ex)
             {
                 Plugin.Log.LogError($"[progress] failed to save '{record.FileKey}': {ex.Message}");
+                return false;
             }
         }
 

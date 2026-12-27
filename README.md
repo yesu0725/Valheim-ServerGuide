@@ -121,6 +121,9 @@ Server-side webhook POSTs when entries fire or chains complete. The webhook URL 
 | `vsg_reset all` | Clear all player-scope fired IDs for the current character |
 | `vsg_reset <id>` | Clear a single entry's fired state (auto-detects scope) |
 | `vsg_list` | Print fired IDs and all configured IDs with tags |
+| `vsg_backup` | Back up every character's progress file now (server) |
+| `vsg_backups <player\|characterId>` | List a character's backups |
+| `vsg_restore <player\|characterId> <backup>` | Restore progress from a listed backup, online or offline |
 
 ---
 
@@ -178,6 +181,9 @@ See [`examples/`](examples) for a full set of fully-commented, live-server guida
 | `CodexFontScale` | `100` | Text size (%) for the Codex and the HUD tracker, 60–200. Also set in game from the Codex header |
 | `InventoryButtonEnabled` | `true` | Show the inventory-screen Quests button (F3 still works when off) |
 | `InventoryButtonPosition` | *(empty)* | Written when the player drags the Quests button; clear to reset |
+| `BackupEnabled` | `true` | Automatic progress backups (server) |
+| `BackupIntervalHours` | `24` | Hours between automatic backups, 1-168 |
+| `BackupsToKeep` | `7` | Backups kept per character, 1-90 |
 | `WebhookUrl` | *(empty)* | Discord webhook URL (server only) |
 | `DefaultTemplate` | see cfg | Default Discord message template |
 

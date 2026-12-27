@@ -28,6 +28,11 @@ namespace ValheimServerGuide.Net
         private const string RpcProgressRequest = "VSG_ProgReq";
         private const string RpcProgressPush = "VSG_ProgPush";
         private const string RpcProgressDelta = "VSG_ProgDelta";
+        // Backup and restore (CRIT-27)
+        private const string RpcProgressRestore    = "VSG_ProgRestore";
+        private const string RpcProgressRestoreAck = "VSG_ProgRestoreAck";
+        private const string RpcAdminBackupReq     = "VSG_ABackupReq";
+        private const string RpcAdminBackupOut     = "VSG_ABackupOut";
         private const string RpcCompleteAnnounce = "VSG_CompleteAnnounce";
         private const string RpcRewardDiscord = "VSG_RewardDiscord";
         private const string RpcShareKillProgress = "VSG_ShareKillProgress";
@@ -54,6 +59,10 @@ namespace ValheimServerGuide.Net
         // character's file without waiting for the periodic save.
         private static readonly Dictionary<long, string> _peerFileKeys = new Dictionary<long, string>();
         private static readonly Dictionary<long, long> _peerCharacterIds = new Dictionary<long, long>();
+        // Server: peers sent a restore that they have not confirmed, peer uid -> restore token.
+        // Their deltas are dropped meanwhile, or their old copy would overwrite the restore.
+        private static readonly Dictionary<long, int> _restorePending = new Dictionary<long, int>();
+        private static int _restoreToken;
 
         public static void Register()
         {
@@ -92,6 +101,10 @@ namespace ValheimServerGuide.Net
             ZRoutedRpc.instance.Register<string, string>(RpcAdminPlayerResetFwd, OnAdminPlayerResetFwd);
             ZRoutedRpc.instance.Register<string, string>(RpcAdminPlayerResetAck, OnAdminPlayerResetAck);
             ZRoutedRpc.instance.Register<string>(RpcAdminPlayerResetOut, OnAdminPlayerResetOut);
+            ZRoutedRpc.instance.Register<ZPackage>(RpcProgressRestore, OnProgressRestore);
+            ZRoutedRpc.instance.Register<int>(RpcProgressRestoreAck, OnProgressRestoreAck);
+            ZRoutedRpc.instance.Register<string, string, string>(RpcAdminBackupReq, OnAdminBackupReq);
+            ZRoutedRpc.instance.Register<string>(RpcAdminBackupOut, OnAdminBackupOut);
             _rpcsBound = true;
             Plugin.Log.LogInfo("RPCs registered with ZRoutedRpc.");
         }
@@ -639,10 +652,88 @@ namespace ValheimServerGuide.Net
                 deltas.Add(new ProgressDelta { Key = key, Removed = removed, Value = value });
             }
             if (!BindCharacter(sender, characterId, ref playerName)) return;
+            if (_restorePending.ContainsKey(sender))
+            {
+                Plugin.Log.LogInfo($"[progress] dropped {deltas.Count} change(s) from '{playerName}' made before a restore reached them.");
+                return;
+            }
 
             var fileKey = PlayerProgressStore.FileKeyFor(playerName, characterId);
             _peerFileKeys[sender] = fileKey;
             PlayerProgressStore.ApplyDeltas(fileKey, playerName, characterId, deltas);
+        }
+
+        // ---- Restore from backup (CRIT-27) ----
+
+        /// Server: send restored progress to the connected player(s) on this character.
+        /// Returns false when none is connected.
+        public static bool PushRestore(long characterId, string fileKey,
+                                       Dictionary<string, string> data)
+        {
+            if (ZRoutedRpc.instance == null) return false;
+            var peers = _peerCharacterIds.Where(kv => kv.Value == characterId).Select(kv => kv.Key).ToList();
+            foreach (var uid in peers)
+            {
+                _peerFileKeys[uid] = fileKey;
+                var token = ++_restoreToken;
+                _restorePending[uid] = token;
+
+                var pkg = new ZPackage();
+                pkg.Write(characterId);
+                pkg.Write(token);
+                WriteMap(pkg, data);
+                ZRoutedRpc.instance.InvokeRoutedRPC(uid, RpcProgressRestore, pkg);
+            }
+            return peers.Count > 0;
+        }
+
+        /// Server -> client: replace your mirror, then confirm. The connection delivers in order,
+        /// so every delta sent before the confirmation reaches the server before it.
+        private static void OnProgressRestore(long sender, ZPackage pkg)
+        {
+            if (!FromServer(sender, RpcProgressRestore)) return;
+            var characterId = pkg.ReadLong();
+            var token = pkg.ReadInt();
+            var data = ReadMap(pkg);
+            PlayerProgress.ApplyRestore(characterId, data);
+            ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcProgressRestoreAck, token);
+        }
+
+        private static void OnProgressRestoreAck(long sender, int token)
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
+            if (!_restorePending.TryGetValue(sender, out var expected) || expected != token) return;
+            _restorePending.Remove(sender);
+            Plugin.Log.LogInfo($"[progress] '{ZNet.instance.GetPeer(sender)?.m_playerName}' confirmed the restored progress.");
+        }
+
+        public static void SendAdminBackupReq(string verb, string who, string backup)
+        {
+            if (ZRoutedRpc.instance == null) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), RpcAdminBackupReq,
+                verb ?? "", who ?? "", backup ?? "");
+        }
+
+        private static void OnAdminBackupReq(long sender, string verb, string who, string backup)
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
+            var peer = ZNet.instance.GetPeer(sender);
+            var hostName = peer?.m_socket?.GetHostName();
+            if (string.IsNullOrEmpty(hostName) || !ZNet.instance.IsAdmin(hostName))
+            {
+                Plugin.Log.LogWarning($"[backup] refused '{verb}' from a player who is not an admin ('{peer?.m_playerName}').");
+                return;
+            }
+            Plugin.Log.LogInfo($"[backup] admin '{peer.m_playerName}' asked for '{verb}'.");
+            ProgressAdmin.Execute(verb, who, backup, message =>
+                ZRoutedRpc.instance?.InvokeRoutedRPC(sender, RpcAdminBackupOut, message));
+        }
+
+        private static void OnAdminBackupOut(long sender, string message)
+        {
+            if (!FromServer(sender, RpcAdminBackupOut)) return;
+            foreach (var line in message.Split('\n'))
+                Console.instance?.AddString(line.TrimEnd('\r'));
         }
 
         /// Client: re-request the progress file (vsg_refresh). Re-binds the mirror from the
@@ -1056,6 +1147,7 @@ namespace ValheimServerGuide.Net
                 _rpcsBound = false;
                 _peerFileKeys.Clear();
                 _peerCharacterIds.Clear();
+                _restorePending.Clear();
 
                 // On dedicated server (batch mode) the loader was started at plugin Awake
                 // and is independent of any ZNet lifecycle — leave it alone.
@@ -1099,6 +1191,7 @@ namespace ValheimServerGuide.Net
             {
                 if (peer == null || !__instance.IsServer()) return;
                 _peerCharacterIds.Remove(peer.m_uid);
+                _restorePending.Remove(peer.m_uid);
                 if (!_peerFileKeys.TryGetValue(peer.m_uid, out var fileKey)) return;
                 _peerFileKeys.Remove(peer.m_uid);
                 PlayerProgressStore.Unload(fileKey);
