@@ -1,7 +1,7 @@
 # Changelog
 ## 0.19.0
 
-_In-game test pending._ Backup and restore for players' quest progress. No YAML changes.
+Backup and restore for players' quest progress. No YAML changes.
 
 - The server now backs up every character's progress file once a day and keeps the last 7. A character with no changes gets no new backup.
 - `vsg_backup` backs up everyone now. `vsg_backups <player>` lists a player's backups. `vsg_restore <player> <backup>` puts one back, online or offline. Admins only.
@@ -13,7 +13,7 @@ _In-game test pending._ Backup and restore for players' quest progress. No YAML 
 
 ## 0.18.1
 
-_In-game test pending._ A safety update. No YAML or config changes.
+A safety update. No YAML or config changes.
 
 - The server now checks that messages really come from the player who sends them.
 - Players' games only take guide config, admin commands and saved progress from the server.
