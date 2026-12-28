@@ -298,6 +298,16 @@ namespace ValheimServerGuide.Triggers
             }
         }
 
+        /// Heading (and Raven tab label) of a raven: its own topic, else the guide's title. The
+        /// internal id is only a last resort. A chain step without a topic adds "(2/3)", so the
+        /// steps of one guide stay separate pages under the Raven tab.
+        internal static string RavenTopic(GuidanceEntry entry, DisplaySpec display, int stepIndex = -1)
+        {
+            if (display?.Topic != null) return display.Topic;
+            var name = string.IsNullOrWhiteSpace(entry.Title) ? entry.Id : entry.Title;
+            return stepIndex < 0 ? name : $"{name} ({stepIndex + 1}/{entry.Steps.Count})";
+        }
+
         /// Builds the synthetic entry and calls GuidanceDisplay.Show for one chain step.
         private static void FireStepDisplay(GuidanceEntry entry, GuidanceStep step, int stepIndex,
             TriggerEvent evt, Player player)
@@ -315,7 +325,8 @@ namespace ValheimServerGuide.Triggers
                 Display = new DisplaySpec
                 {
                     Mode = effectiveDisplay.Mode,
-                    Topic = effectiveDisplay.Topic,
+                    Topic = GuidanceDisplay.IsRaven(effectiveDisplay.Mode)
+                        ? RavenTopic(entry, effectiveDisplay, stepIndex) : effectiveDisplay.Topic,
                     Text = rendered,
                     Position = effectiveDisplay.Position,
                 },

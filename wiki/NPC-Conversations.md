@@ -1,15 +1,15 @@
 # NPC Conversations
 
-The NPC conversation system lets you attach dialogue panels to trader NPCs (Haldor, Hildir, BogWitch). Players hold E near the NPC to open a custom dialogue instead of the store.
+The NPC conversation system lets you attach dialogue panels to trader NPCs (Haldor, Hildir, BogWitch). Players press Shift + E on the NPC to open a custom dialogue instead of the store.
 
 ---
 
 ## How It Works
 
 - **Tap E** on a trader → opens the store normally (vanilla behaviour). Also fires `npc_interacted` entries.
-- **Hold E (≥ 0.5 s)** on a trader → opens the conversation panel if a matching `npc_conversation` entry exists and its gates pass.
+- **Shift + E** on a trader → opens the conversation panel if a matching `npc_conversation` entry exists and its gates pass.
 
-When a conversation entry is eligible, the trader's hover tooltip gains an extra line: `[Hold E] Quest`.
+When a conversation entry is eligible, the trader's hover tooltip gains an extra line: `[Shift + E] Quest`.
 
 ---
 
@@ -113,7 +113,7 @@ Use `goto` to chain entries together into a dialogue tree. Each follow-up entry 
 
 ## Multi-Quest Picker
 
-When a player holds E on an NPC that has **two or more** eligible `npc_conversation` entries at once, the panel first opens a picker listing each entry's `title` (falling back to its `id`). The player chooses which conversation to start; selecting one fires that entry and opens its conversation normally.
+When a player presses Shift + E on an NPC that has **two or more** eligible `npc_conversation` entries at once, the panel first opens a picker listing each entry's `title` (falling back to its `id`). The player chooses which conversation to start; selecting one fires that entry and opens its conversation normally.
 
 - **1 eligible entry** → opens that conversation directly (no picker).
 - **2+ eligible entries** → shows the picker (`What would you like to discuss?`) with one button per entry.
@@ -198,7 +198,7 @@ A node choice with **neither** `goto_node` **nor** `goto` ends the conversation 
 
 ## NPC Hover Text
 
-By default an eligible conversation NPC shows `[Hold E] Quest` on hover. Override it per entry with a `hover_text:` block, keyed by state:
+By default an eligible conversation NPC shows `[Shift + E] Quest` on hover. Override it per entry with a `hover_text:` block, keyed by state:
 
 ```yaml
 - id: bogwitch_brew

@@ -76,8 +76,8 @@ namespace ValheimServerGuide.Display
                 Tutorial.instance.m_texts.Add(new Tutorial.TutorialText
                 {
                     m_name = entry.Id,
-                    m_label = entry.Display.Topic ?? entry.Id,
-                    m_topic = entry.Display.Topic ?? entry.Id,
+                    m_label = GuidanceDispatcher.RavenTopic(entry, entry.Display),
+                    m_topic = GuidanceDispatcher.RavenTopic(entry, entry.Display),
                     m_text = entry.Message ?? entry.Display.Text ?? "",
                 });
                 RegisteredTutorialNames.Add(entry.Id);
@@ -234,7 +234,7 @@ namespace ValheimServerGuide.Display
             // (a) top-level `message:` fields are honoured, and
             // (b) template variables ({player_name} etc.) are expanded before display.
             UpdateTutorialText(entry.Id, renderedText,
-                GuidanceDispatcher.TemplateLocal(entry.Display?.Topic));
+                GuidanceDispatcher.TemplateLocal(GuidanceDispatcher.RavenTopic(entry, entry.Display)));
             // Vanilla gates the raven on Player.m_shownTutorials: clear the seen-flag so
             // VSG (not vanilla) owns repeat semantics via `once`/SeenTracker.
             ClearVanillaTutorialSeen(entry.Id);
@@ -595,7 +595,7 @@ namespace ValheimServerGuide.Display
             MusicMan.instance.StartMusic(name);
         }
 
-        private static bool IsRaven(string mode) => Eq(mode, "raven");
+        internal static bool IsRaven(string mode) => Eq(mode, "raven");
         private static bool Eq(string a, string b)
             => string.Equals(a, b, System.StringComparison.OrdinalIgnoreCase);
 
@@ -662,8 +662,8 @@ namespace ValheimServerGuide.Display
             Tutorial.instance.m_texts.Add(new Tutorial.TutorialText
             {
                 m_name = entry.Id,
-                m_label = entry.Display?.Topic ?? entry.Id,
-                m_topic = entry.Display?.Topic ?? entry.Id,
+                m_label = GuidanceDispatcher.RavenTopic(entry, entry.Display),
+                m_topic = GuidanceDispatcher.RavenTopic(entry, entry.Display),
                 m_text = entry.Message ?? entry.Display?.Text ?? "",
             });
             RegisteredTutorialNames.Add(entry.Id);

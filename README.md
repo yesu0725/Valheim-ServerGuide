@@ -52,7 +52,7 @@ The **server** loads `BepInEx/config/ValheimServerGuide/guidance.yaml`, watches 
 | `discover_location` | Player uncovers a named map location |
 | `damage_type` | Player takes a specific damage type |
 | `npc_interacted` | Player presses E on a trader NPC |
-| `npc_conversation` | Player holds E on a trader NPC (≥ 0.5 s) |
+| `npc_conversation` | Player presses Shift + E on a trader NPC |
 | `npc_item_submit` | Player uses a specific item on a trader NPC |
 | `boss_defeated` | A specific boss is killed (world event) |
 | `first_login` | Player's first ever login to this world |
@@ -328,7 +328,7 @@ src/
 │   ├── SkillLevelTrigger.cs         Skills.RaiseSkill
 │   ├── LocationEnteredTrigger.cs    Minimap.DiscoverLocation + distance/biome polling
 │   ├── NpcInteractedTrigger.cs      Trader.Interact (tap E)
-│   ├── NpcConversationTrigger.cs    Trader.Interact (hold E) + hold detector
+│   ├── NpcConversationTrigger.cs    Trader.Interact (Shift + E) + hover hint
 │   ├── NpcItemSubmitTrigger.cs      Trader.UseItem + GetHoverText
 │   ├── TimedTrigger.cs              Coroutine-based interval trigger
 │   └── TriggerUtils.cs              Shared helpers
@@ -338,7 +338,7 @@ src/
 │   ├── GuidanceCodex.cs             Codex browser panel (F3)
 │   ├── InventoryCodexButton.cs      "Quests" button on the inventory screen; opens the Codex, drag to move
 │   ├── RavenCompendium.cs           Keeps the vanilla compendium's Raven tab in step with the YAML
-│   └── NpcConversationPanel.cs      Hold-E conversation panel with choice navigation
+│   └── NpcConversationPanel.cs      Shift + E conversation panel with choice navigation
 ├── Rewards/
 │   ├── RewardDispatcher.cs          Grant items / skill exp / buffs on entry completion
 │   └── RewardNotification.cs        MessageHud summary after rewards are granted

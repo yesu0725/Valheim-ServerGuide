@@ -268,7 +268,7 @@ that should not interrupt gameplay.
 | Trigger type | Recommended mode |
 |---|---|
 | `npc_interacted` | `message` (Center or TopLeft) |
-| `npc_conversation` | `conversation` (holds E, choice panel) |
+| `npc_conversation` | `conversation` (Shift + E, choice panel) |
 | `npc_item_submit` | `rune` (submission is a deliberate dramatic act) |
 | `location_entered` | `message` (brief, non-blocking) |
 | `equip` | `message` (fires on equip + load; rune would be too disruptive) |

@@ -1031,6 +1031,13 @@ namespace ValheimServerGuide.Display
             // fit — both change how much canvas the panel has to work with.
             var screen = new Vector2(Screen.width, Screen.height);
             var scale  = UiScaleFactor();
+            // The game sizes its HUD by writing the scale factor (window height and the GUI scale
+            // setting), so copying the scaler's settings once is not enough: without this our
+            // canvas stays at 1 while the panel is sized for the HUD's factor, and the header ran
+            // off the top of a 1280x720 window.
+            var scaler = _uiRoot.GetComponent<CanvasScaler>();
+            if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ConstantPixelSize)
+                scaler.scaleFactor = scale;
             if (screen != _fittedScreen || !Mathf.Approximately(scale, _fittedScale))
             {
                 _fittedScreen = screen;

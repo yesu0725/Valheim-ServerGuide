@@ -238,7 +238,7 @@ trigger:
 
 ## `npc_conversation`
 
-Fires when the player holds E on a trader NPC for ≥ 0.5 seconds. Opens a dialogue panel instead of the store. Use with `display.mode: conversation`.
+Fires when the player presses Shift + E on a trader NPC. Opens a dialogue panel instead of the store. Use with `display.mode: conversation`.
 
 ```yaml
 trigger:
@@ -246,7 +246,7 @@ trigger:
   npc: Haldor
 ```
 
-The trader's hover tooltip gains a `[Hold E] Quest` hint when a matching entry is available. See [NPC Conversations](NPC-Conversations) for the full panel setup.
+The trader's hover tooltip gains a `[Shift + E] Quest` hint when a matching entry is available. See [NPC Conversations](NPC-Conversations) for the full panel setup.
 
 ---
 

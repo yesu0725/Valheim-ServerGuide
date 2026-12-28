@@ -54,7 +54,7 @@ or whichever mode best fits the context.
 |---|---|---|
 | `equip` | `message` | Brief tip; rune would be too disruptive on equip |
 | `npc_interacted` | `message` | Short-press E on a trader; brief tooltip-style tip |
-| `npc_conversation` | `conversation` | Hold E on a trader; opens choice panel |
+| `npc_conversation` | `conversation` | Shift + E on a trader; opens choice panel |
 | `npc_item_submit` | `rune` | Player submits an item to an NPC altar |
 | `location_entered` | `message` | Player steps into a named location |
 | `entry_finished` | *(inherits)* | Use the mode of the entry being chained to |
@@ -333,7 +333,7 @@ trigger:
   type: npc_conversation
   npc: Haldor
 ```
-Fires when the player holds E (≥ 0.5 s) on the named trader. The store does NOT
+Fires when the player presses Shift + E on the named trader. The store does NOT
 open — instead the conversation panel opens. Pair with `display.mode: conversation`
 and a `conversation.choices` list.
 

@@ -1,4 +1,13 @@
 # Changelog
+## 0.19.1
+
+No YAML or config changes.
+
+- **Fixed: the Guide Codex did not fit the screen** in a small game window such as 1280x720. Its top buttons were out of reach. It now follows the size of the game's own interface.
+- **A raven without a `topic:` shows the guide's title** instead of its internal id. Steps of a chain add their number, for example "First Hunt (1/3)". Pages already in the Raven tab are renamed.
+
+Each player needs this update to get the fixes.
+
 ## 0.19.0
 
 Backup and restore for players' quest progress. No YAML changes.

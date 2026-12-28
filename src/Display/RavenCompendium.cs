@@ -249,12 +249,11 @@ namespace ValheimServerGuide.Display
         }
 
         /// The label vanilla files the page under: the tutorial slot's m_label, which is the
-        /// templated topic (GuidanceDisplay.UpdateTutorialText), or the raven key when there is
-        /// no topic (GuidanceDisplay.EnsureTutorialRegistered). An empty topic files nothing.
+        /// templated topic, or the guide's title when there is no topic (see
+        /// GuidanceDispatcher.RavenTopic). An empty topic files nothing.
         private static string LabelFor(string key, Source src)
         {
-            var topic = src.Display.Topic;
-            if (topic == null) return key;
+            var topic = GuidanceDispatcher.RavenTopic(src.Entry, src.Display, src.Step != null ? src.StepIndex : -1);
             return GuidanceDispatcher.TemplateLocal(topic) ?? "";
         }
 
